@@ -61,3 +61,13 @@ test('renderDecision: 拒絕回 deny JSON', () => {
   assert.equal(out.hookSpecificOutput.permissionDecision, 'deny');
   assert.equal(out.hookSpecificOutput.permissionDecisionReason, 'nope');
 });
+
+test('globMatch: 路徑含 regex 特殊字元時當字面比對', () => {
+  assert.equal(globMatch('src/api(v1)/**', 'src/api(v1)/x.cs'), true);
+  assert.equal(globMatch('src/api(v1)/**', 'src/apiXv1Y/x.cs'), false);
+});
+
+test('checkBoundary: allowedWriteGlobs 為空陣列時一律拒絕寫入', () => {
+  const s = { agent: 'x', mode: 'restricted', allowedWriteGlobs: [] };
+  assert.equal(checkBoundary({ tool_name: 'Write', tool_input: { file_path: 'a.cs' } }, s).allow, false);
+});
