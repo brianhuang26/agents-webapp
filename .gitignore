@@ -1,0 +1,4 @@
+# 工廠執行期交接產物
+.factory/
+# Node
+node_modules/
