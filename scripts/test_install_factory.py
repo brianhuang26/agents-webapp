@@ -1,5 +1,8 @@
-import unittest
+import os
+import subprocess
 import sys
+import tempfile
+import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -105,6 +108,90 @@ class TestGitignoreAndPrecommit(unittest.TestCase):
         existing = "#!/bin/sh\nnode .claude/hooks/secrets-scan.js\n"
         out = inf.merge_precommit(existing, "node .claude/hooks/secrets-scan.js")
         self.assertEqual(out, existing)
+
+
+class TestNonInteractiveCLI(unittest.TestCase):
+    """黑箱：非互動 stdin（無 TTY）下的行為。回歸先前 bug：
+    無 --yes 時 prompt 階段 EOFError 崩潰，apply 從未執行→一檔未複製。"""
+
+    SCRIPT = str(Path(inf.__file__).resolve())
+
+    def _run(self, target, *extra):
+        return subprocess.run(
+            [sys.executable, self.SCRIPT, target, *extra],
+            stdin=subprocess.DEVNULL, capture_output=True, text=True,
+        )
+
+    def test_non_interactive_without_yes_fails_loud(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = self._run(d)
+            self.assertNotEqual(p.returncode, 0)
+            self.assertIn("--yes", p.stderr)
+            self.assertNotIn("EOFError", p.stderr)
+            self.assertFalse((Path(d) / ".claude").exists())
+
+    def test_non_interactive_with_yes_copies_claude(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = self._run(d, "--yes")
+            self.assertEqual(p.returncode, 0, p.stderr)
+            for sub in ("agents", "skills", "hooks"):
+                self.assertTrue((Path(d) / ".claude" / sub).is_dir(),
+                                "缺少 .claude/%s" % sub)
+
+    def test_with_rules_writes_rules_into_claude_md(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = self._run(d, "--yes", "--with-rules")
+            self.assertEqual(p.returncode, 0, p.stderr)
+            md = (Path(d) / "CLAUDE.md").read_text(encoding="utf-8")
+            self.assertIn("## Rule 12 — Fail loud", md)
+            self.assertIn(inf.RULES_START, md)
+            self.assertIn("# factory-config", md)  # 兩區塊並存
+
+    def test_without_rules_omits_rules(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = self._run(d, "--yes")
+            self.assertEqual(p.returncode, 0, p.stderr)
+            md = (Path(d) / "CLAUDE.md").read_text(encoding="utf-8")
+            self.assertNotIn(inf.RULES_START, md)
+            self.assertNotIn("## Rule 12", md)
+
+
+class TestWorkingRules(unittest.TestCase):
+    SAMPLE = (
+        "# CLAUDE.md\n\n---\n\n"
+        "# Part 0 — 前言\n序言內容\n\n"
+        "# Part 1 — Working Rules\n\n簡介\n\n"
+        "## Rule 1 — Think Before Coding\n內文\n\n"
+        "## Rule 12 — Fail loud\n別靜默跳過\n\n---\n\n---\n"
+    )
+
+    def test_extract_starts_at_part0_drops_title(self):
+        out = inf.extract_working_rules(self.SAMPLE)
+        self.assertTrue(out.startswith("# Part 0"))
+        self.assertNotIn("# CLAUDE.md", out)
+
+    def test_extract_includes_all_rules_no_trailing_hr(self):
+        out = inf.extract_working_rules(self.SAMPLE)
+        self.assertIn("# Part 1 — Working Rules", out)
+        self.assertIn("## Rule 12 — Fail loud", out)
+        self.assertFalse(out.rstrip().endswith("---"))
+
+    def test_extract_missing_part0_returns_empty(self):
+        self.assertEqual(inf.extract_working_rules("# Other\nnope\n"), "")
+
+    def test_upsert_rules_append_when_absent(self):
+        block = inf.wrap_rules_block("規則 A")
+        out = inf.upsert_rules_block("# P\n", block)
+        self.assertIn("# P", out)
+        self.assertIn(inf.RULES_START, out)
+        self.assertIn("規則 A", out)
+
+    def test_upsert_rules_replace_when_present(self):
+        first = inf.upsert_rules_block("# P\n", inf.wrap_rules_block("規則 A"))
+        second = inf.upsert_rules_block(first, inf.wrap_rules_block("規則 B"))
+        self.assertIn("規則 B", second)
+        self.assertNotIn("規則 A", second)
+        self.assertEqual(second.count(inf.RULES_START), 1)
 
 
 if __name__ == "__main__":
