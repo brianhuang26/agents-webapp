@@ -11,7 +11,8 @@
 
 - **服務對象**：另一個獨立 git repo 的前後端分離 web app（後端 .NET/Java/Rust/Go/Python、前端 React/Angular）。
 - **安裝層級**：專案層級（複製到目標專案 `.claude/`）。
-- **不在範圍**：user 層級（`~/.claude`）安裝；非 web 專案；agents/hooks 內容本身的修改（本腳本只搬運與接線，不改工廠邏輯）。
+- **附帶修正**：一併修正 `boundary-check.js` 的 glob 比對，使其支援絕對路徑 `file_path`（見 §3.1）——本次 brainstorm 實機踩到此 bug。
+- **不在範圍**：user 層級（`~/.claude`）安裝；非 web 專案；其餘工廠邏輯修改。
 
 ## 2. 已確認的設計決策
 
@@ -22,12 +23,21 @@
 | 安裝層級 | 專案層級 |
 | 既有檔衝突處理 | 智慧合併 + 冪等 |
 | 腳本結構 | 單檔純函式 + 薄互動殼 + `unittest` 測試檔（取向 A） |
+| 附帶修 hook bug | 是，納入本次（`boundary-check.js` glob 絕對路徑比對） |
+| 命令預設表 | 採 §7 表（java=Maven、python=pytest+`python -m build`） |
 
 ## 3. 檔案與放置
 
 - `scripts/install_factory.py` — 主腳本（互動 CLI + 純函式）。
 - `scripts/test_install_factory.py` — `unittest`，零第三方依賴。
 - **來源 of truth**：腳本以 `Path(__file__).resolve().parents[1] / ".claude"` 定位本 repo 的 `.claude/`；找不到即 fail loud（防止腳本被搬離 repo 後誤跑）。
+
+## 3.1 附帶修正：boundary-check.js glob 比對（本 repo `.claude/hooks/`）
+
+- **問題**：實機 PreToolUse 事件的 `file_path` 是絕對路徑（如 `C:\Users\...\src\api\x.cs`），而 `allowedWriteGlobs` 是相對 glob（`src/api/**`），`globMatch` 用 `^...$` 完全比對→比不中→誤判。本次 brainstorm 寫 spec 時實際被誤擋。
+- **修正**：新增純函式 `toRelativePosix(filePath, baseDir)`，把絕對路徑轉為相對 `baseDir` 的 posix 路徑（相對路徑維持原樣）；CLI 以 `process.cwd()` 為 `baseDir`，正規化後再交給既有 `globMatch` / `checkBoundary`。`checkBoundary` 對既有相對路徑輸入行為不變。
+- **測試**：`boundary-check.test.js` 追加 Windows 絕對路徑與 posix 絕對路徑案例（命中/不命中各一）；既有 18 個工廠單元測試須全數仍 PASS。
+- **同步**：本 repo 與目標專案安裝的是同一份修正後 `boundary-check.js`（installer 複製的即修正版）。
 
 ## 4. CLI 介面
 
@@ -93,7 +103,7 @@ python scripts/install_factory.py <target-project-path> [--dry-run] [--verify] [
 
 1. `node --test <target>/.claude/hooks/test/`（應 18/18 PASS）。
 2. 邊界煙霧：寫一個 restricted `active-agent.json`，餵越界/合規 JSON，確認 deny/allow。
-3. **明確印出已知風險**：實機 `file_path` 可能為絕對路徑、與相對 glob 比對未經實機驗證（承自 `docs/discussions/2026-06-02-factory-dry-run.md`）。本次 brainstorm 中已實際觀察到此現象（殘留 restricted 狀態檔以絕對路徑比相對 glob 導致誤擋），應在實作時一併修正 glob 比對。
+3. 確認 §3.1 修正生效：以**絕對路徑**的 `file_path` 餵越界/合規 JSON，確認 deny/allow 正確（驗證絕對路徑比對已修）。
 
 ## 11. 成功標準
 
@@ -101,10 +111,11 @@ python scripts/install_factory.py <target-project-path> [--dry-run] [--verify] [
 2. 對已含部分設定的專案重跑（冪等）：不重複 hook、不疊加 factory-config 區塊、不覆蓋既有 pre-commit。
 3. `--dry-run` 完整列出動作且不寫任何檔。
 4. 純函式單測全數 PASS。
-5. `--verify` 能跑通工廠單元測試與邊界煙霧，並印出已知風險提醒。
+5. `--verify` 能跑通工廠單元測試與邊界煙霧。
+6. `boundary-check.js` 對絕對路徑 `file_path` 能正確比對相對 glob；既有 18 個工廠單元測試不破，並新增絕對路徑案例。
 
 ## 12. 已知限制
 
 - 不處理 user 層級安裝（明確不在範圍）。
 - agents/skill/hooks 採覆寫策略；若目標專案自訂過同名檔會被工廠版取代（dry-run 會先列出）。
-- 邊界 hook 的實機路徑比對風險承自上游，未由本腳本解決，僅在 `--verify` 提醒（並建議實作時順手修正）。
+- 邊界 hook 的絕對路徑比對 bug 已於本次 §3.1 修正；其餘工廠邏輯不在本次調整範圍。
