@@ -194,8 +194,45 @@ def apply(target, answers, dry):
 
 
 def verify(target):
-    print("[verify] (stub) 尚未實作")
-    return 0
+    target = Path(target)
+    test_dir = target / ".claude" / "hooks" / "test"
+    # 明確列出測試檔再傳給 node：node --test <目錄> 在新版 Node 會把目錄
+    # 當模組載入而失敗，傳檔案清單則跨版本穩定。
+    test_files = sorted(str(p) for p in test_dir.glob("*.test.js"))
+    if not test_files:
+        print("[verify] 找不到 hook 測試檔: %s" % test_dir, file=sys.stderr)
+        return 1
+    print("[verify] node --test %s" % " ".join(test_files))
+    rc = subprocess.run(["node", "--test", *test_files]).returncode
+    if rc != 0:
+        print("[verify] 工廠單元測試失敗", file=sys.stderr)
+        return rc
+
+    factory = target / ".factory"
+    factory.mkdir(parents=True, exist_ok=True)
+    state = factory / "active-agent.json"
+    state.write_text(
+        json.dumps({"agent": "backend-builder", "mode": "restricted",
+                    "allowedWriteGlobs": ["src/api/**"]}),
+        encoding="utf-8",
+    )
+    hook = target / ".claude" / "hooks" / "boundary-check.js"
+    deny_abs = str((target / "web" / "App.tsx").resolve())
+    allow_abs = str((target / "src" / "api" / "h.cs").resolve())
+    deny = _run_hook(hook, target, deny_abs)
+    allow = _run_hook(hook, target, allow_abs)
+    state.unlink()
+    ok = ("deny" in deny) and (allow.strip() == "")
+    print("[verify] 邊界煙霧(絕對路徑): deny=%r allow=%r -> %s"
+          % ("deny" in deny, allow.strip() == "", "OK" if ok else "FAIL"))
+    return 0 if ok else 1
+
+
+def _run_hook(hook, cwd, file_path):
+    payload = json.dumps({"tool_name": "Edit", "tool_input": {"file_path": file_path}})
+    p = subprocess.run(["node", str(hook)], input=payload, cwd=str(cwd),
+                       capture_output=True, text=True)
+    return p.stdout
 
 
 def main(argv=None):
