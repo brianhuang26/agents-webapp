@@ -37,5 +37,26 @@ class TestBuildFactoryConfig(unittest.TestCase):
         self.assertIn('paths: ["tests/**", "**/*.test.*"]', out)
 
 
+class TestMergeSettings(unittest.TestCase):
+    def test_empty_adds_hook(self):
+        out = inf.merge_settings({}, inf.FACTORY_HOOK)
+        pre = out["hooks"]["PreToolUse"]
+        self.assertEqual(len(pre), 1)
+        self.assertEqual(pre[0]["hooks"][0]["command"], "node .claude/hooks/boundary-check.js")
+
+    def test_preserves_existing_unrelated_hook(self):
+        existing = {"hooks": {"PreToolUse": [
+            {"matcher": "Bash", "hooks": [{"type": "command", "command": "echo hi"}]}
+        ]}, "env": {"FOO": "1"}}
+        out = inf.merge_settings(existing, inf.FACTORY_HOOK)
+        self.assertEqual(out["env"], {"FOO": "1"})
+        self.assertEqual(len(out["hooks"]["PreToolUse"]), 2)
+
+    def test_idempotent(self):
+        once = inf.merge_settings({}, inf.FACTORY_HOOK)
+        twice = inf.merge_settings(once, inf.FACTORY_HOOK)
+        self.assertEqual(len(twice["hooks"]["PreToolUse"]), 1)
+
+
 if __name__ == "__main__":
     unittest.main()

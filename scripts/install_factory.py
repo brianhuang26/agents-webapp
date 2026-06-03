@@ -38,3 +38,25 @@ def build_factory_config(a):
         "```",
     ]
     return "\n".join(lines)
+
+
+FACTORY_HOOK = {
+    "matcher": "Edit|Write|NotebookEdit",
+    "hooks": [{"type": "command", "command": "node .claude/hooks/boundary-check.js"}],
+}
+
+
+def merge_settings(existing, factory_hook):
+    settings = dict(existing or {})
+    hooks = dict(settings.get("hooks") or {})
+    pre = list(hooks.get("PreToolUse") or [])
+    cmd = factory_hook["hooks"][0]["command"]
+    already = any(
+        any(h.get("command") == cmd for h in (entry.get("hooks") or []))
+        for entry in pre
+    )
+    if not already:
+        pre.append(factory_hook)
+    hooks["PreToolUse"] = pre
+    settings["hooks"] = hooks
+    return settings
