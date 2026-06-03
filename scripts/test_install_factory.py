@@ -79,5 +79,33 @@ class TestUpsertFactoryConfig(unittest.TestCase):
         self.assertIn("intro text", out)
 
 
+class TestGitignoreAndPrecommit(unittest.TestCase):
+    def test_gitignore_adds_missing(self):
+        out = inf.gitignore_ensure("node_modules/\n", [".factory/", "node_modules/"])
+        self.assertIn(".factory/", out)
+        self.assertEqual(out.count("node_modules/"), 1)
+
+    def test_gitignore_idempotent(self):
+        once = inf.gitignore_ensure("", [".factory/", "node_modules/"])
+        twice = inf.gitignore_ensure(once, [".factory/", "node_modules/"])
+        self.assertEqual(once, twice)
+
+    def test_precommit_create_when_none(self):
+        out = inf.merge_precommit(None, "node .claude/hooks/secrets-scan.js")
+        self.assertTrue(out.startswith("#!/bin/sh"))
+        self.assertIn("secrets-scan.js", out)
+
+    def test_precommit_appends_to_existing(self):
+        existing = "#!/bin/sh\nnpm run lint\n"
+        out = inf.merge_precommit(existing, "node .claude/hooks/secrets-scan.js")
+        self.assertIn("npm run lint", out)
+        self.assertIn("secrets-scan.js", out)
+
+    def test_precommit_idempotent(self):
+        existing = "#!/bin/sh\nnode .claude/hooks/secrets-scan.js\n"
+        out = inf.merge_precommit(existing, "node .claude/hooks/secrets-scan.js")
+        self.assertEqual(out, existing)
+
+
 if __name__ == "__main__":
     unittest.main()

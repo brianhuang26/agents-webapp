@@ -74,3 +74,23 @@ def upsert_factory_config_block(text, block):
         return block + "\n"
     sep = "\n" if text.endswith("\n") else "\n\n"
     return text + sep + block + "\n"
+
+
+def gitignore_ensure(text, entries):
+    present = set(line.strip() for line in text.splitlines())
+    add = [e for e in entries if e not in present]
+    if not add:
+        return text
+    out = text
+    if out and not out.endswith("\n"):
+        out += "\n"
+    return out + "\n".join(add) + "\n"
+
+
+def merge_precommit(existing, line):
+    if existing is None:
+        return "#!/bin/sh\n" + line + "\n"
+    if line in existing:
+        return existing
+    out = existing if existing.endswith("\n") else existing + "\n"
+    return out + line + "\n"
