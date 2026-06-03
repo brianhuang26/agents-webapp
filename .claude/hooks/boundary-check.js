@@ -28,14 +28,22 @@ function globMatch(glob, filePath) {
   return new RegExp('^' + re + '$').test(f);
 }
 
+function toRelativePosix(filePath, baseDir) {
+  const path = require('path');
+  const f = String(filePath);
+  const rel = path.isAbsolute(f) ? path.relative(baseDir, f) : f;
+  return normalize(rel);
+}
+
 const WRITE_TOOLS = new Set(['Edit', 'Write', 'NotebookEdit']);
 
-function checkBoundary(input, state) {
+function checkBoundary(input, state, baseDir) {
   if (!state || state.mode !== 'restricted') return { allow: true, reason: 'unrestricted' };
   const tool = input && input.tool_name;
   if (!WRITE_TOOLS.has(tool)) return { allow: true, reason: 'read-only tool' };
-  const filePath = input.tool_input && input.tool_input.file_path;
-  if (!filePath) return { allow: false, reason: `${state.agent}: write without file_path` };
+  const rawPath = input.tool_input && input.tool_input.file_path;
+  if (!rawPath) return { allow: false, reason: `${state.agent}: write without file_path` };
+  const filePath = toRelativePosix(rawPath, baseDir || process.cwd());
   const globs = state.allowedWriteGlobs || [];
   const ok = globs.some((g) => globMatch(g, filePath));
   return ok
@@ -65,7 +73,7 @@ function loadState() {
   }
 }
 
-module.exports = { globMatch, checkBoundary, renderDecision };
+module.exports = { globMatch, checkBoundary, renderDecision, toRelativePosix };
 
 if (require.main === module) {
   let raw = '';
@@ -77,7 +85,7 @@ if (require.main === module) {
     } catch {
       process.exit(0); // 解析失敗時不阻擋，避免誤殺
     }
-    const decision = checkBoundary(input, loadState());
+    const decision = checkBoundary(input, loadState(), process.cwd());
     const out = renderDecision(decision);
     if (out) process.stdout.write(out);
     process.exit(0);

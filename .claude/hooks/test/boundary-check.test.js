@@ -71,3 +71,29 @@ test('checkBoundary: allowedWriteGlobs 為空陣列時一律拒絕寫入', () =>
   const s = { agent: 'x', mode: 'restricted', allowedWriteGlobs: [] };
   assert.equal(checkBoundary({ tool_name: 'Write', tool_input: { file_path: 'a.cs' } }, s).allow, false);
 });
+
+const path = require('node:path');
+const { toRelativePosix } = require('../boundary-check.js');
+
+const beAbsState = { agent: 'backend-builder', mode: 'restricted', allowedWriteGlobs: ['src/api/**'] };
+const absBase = path.resolve('proj');
+
+test('toRelativePosix: 絕對路徑轉相對 posix', () => {
+  assert.equal(toRelativePosix(path.join(absBase, 'src', 'api', 'h.cs'), absBase), 'src/api/h.cs');
+});
+
+test('toRelativePosix: 相對路徑維持不變', () => {
+  assert.equal(toRelativePosix('web/App.tsx', absBase), 'web/App.tsx');
+});
+
+test('checkBoundary: 絕對路徑命中相對 glob → 放行', () => {
+  const abs = path.join(absBase, 'src', 'api', 'h.cs');
+  const r = checkBoundary({ tool_name: 'Edit', tool_input: { file_path: abs } }, beAbsState, absBase);
+  assert.equal(r.allow, true);
+});
+
+test('checkBoundary: 絕對路徑越界 → 拒絕', () => {
+  const abs = path.join(absBase, 'web', 'App.tsx');
+  const r = checkBoundary({ tool_name: 'Edit', tool_input: { file_path: abs } }, beAbsState, absBase);
+  assert.equal(r.allow, false);
+});
