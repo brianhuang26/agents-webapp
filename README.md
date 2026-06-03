@@ -94,17 +94,19 @@ python scripts\install_factory.py <目標路徑> --yes --verify
 - `--yes`：互動問答全採預設值（先快速裝起來，之後再手動微調 `factory-config`）。
 - `--verify`：安裝後跑工廠 hook 單元測試 + 絕對路徑邊界煙霧驗證。
 
-想先看會做什麼、不實際寫檔：
+**（可選，非安裝）** 只想先預覽會做哪些動作、**不實際寫任何檔**，才加 `--dry-run`。要真的安裝請用上面那條（不要帶 `--dry-run`）：
 
 ```bash
-# bash
+# bash — 只印 [plan]，不會複製檔案
 python scripts/install_factory.py <目標路徑> --dry-run --yes
 ```
 
 ```powershell
-# PowerShell
+# PowerShell — 只印 [plan]，不會複製檔案
 python scripts\install_factory.py <目標路徑> --dry-run --yes
 ```
+
+> 判斷口訣：輸出是 `[plan]` → 預覽、沒寫檔（有 `--dry-run`）；是 `[done]` → 已實際寫入。
 
 安裝後，到**目標專案**開 Claude Code，直接說「做 XX 功能」即可啟動工廠。
 
@@ -192,6 +194,7 @@ python scripts/install_factory.py <target-project-path> [--dry-run] [--verify] [
 | `--dry-run` | 只印動作計畫，不寫任何檔 |
 | `--verify` | 安裝後跑 `node --test` 工廠單元測試 + 絕對路徑邊界煙霧 |
 | `--yes` | 互動問答全採預設 |
+| `--with-rules` | 一併把本 repo 的工作規則（Part 0 + Rule 1–12）寫入目標 `CLAUDE.md`（預設不寫） |
 
 ### 互動問答（無 `--yes` 時）
 
@@ -204,6 +207,7 @@ python scripts/install_factory.py <target-project-path> [--dry-run] [--verify] [
 3. upsert 目標 `CLAUDE.md` 的 `factory-config` 區塊（無則建立，有則替換而非疊加）。
 4. 冪等補 `.gitignore`：`.factory/`、`node_modules/`。
 5. 安裝 / 合併 `.git/hooks/pre-commit`（追加 secrets-scan 呼叫，**絕不覆蓋**既有 pre-commit）。
+6. （僅 `--with-rules`）把工作規則以 `<!-- factory-rules:start/end -->` 標記區塊 upsert 進 `CLAUDE.md`（與 `factory-config` 並存，重跑替換不疊加）。
 
 ### 冪等性
 
@@ -212,6 +216,7 @@ python scripts/install_factory.py <target-project-path> [--dry-run] [--verify] [
 ### 錯誤處理（fail loud）
 
 - 目標路徑不存在、找不到來源 `.claude/` → 非零退出並明確報錯。
+- `--with-rules` 但找不到來源 `CLAUDE.md` → 非零退出並明確報錯。
 - 目標非 git repo → 警告並略過 pre-commit，其餘續行。
 - 找不到 `node` → 警告（hook 執行期需要）。
 
@@ -260,6 +265,7 @@ Set-Location scripts; python -m unittest test_install_factory
 
 | 症狀 | 原因 / 處置 |
 |---|---|
+| `.claude/` 沒被複製過去 | 在非互動終端（如交給 Claude Code 代跑、或用管線）執行卻**沒加 `--yes`** → 問答階段無法讀輸入，安裝器會 fail loud（exit 2）。**加 `--yes`** 採用預設，或在互動終端執行 |
 | orchestrator 啟動即停、要求補設定 | 目標 `CLAUDE.md` 缺 `factory-config` 區塊 → 重跑安裝器或手動補上 |
 | 寫入被無故擋下 | `.factory/active-agent.json` 殘留 restricted 狀態 → 刪除該檔 |
 | `--verify` 邊界煙霧誤報 FAIL（路徑含 `~1` 短檔名） | 8.3 短檔名與 `process.cwd()` 長檔名不一致的測試環境 artifact，非邏輯問題 → 改用長檔名目標路徑 |
