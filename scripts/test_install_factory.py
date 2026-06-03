@@ -58,5 +58,26 @@ class TestMergeSettings(unittest.TestCase):
         self.assertEqual(len(twice["hooks"]["PreToolUse"]), 1)
 
 
+class TestUpsertFactoryConfig(unittest.TestCase):
+    BLOCK_A = "```yaml\n# factory-config\nbackend:\n  paths: [src/api/**]\n```"
+    BLOCK_B = "```yaml\n# factory-config\nbackend:\n  paths: [app/**]\n```"
+
+    def test_append_when_absent(self):
+        out = inf.upsert_factory_config_block("# My Project\n", self.BLOCK_A)
+        self.assertIn("# My Project", out)
+        self.assertIn("paths: [src/api/**]", out)
+
+    def test_replace_when_present(self):
+        first = inf.upsert_factory_config_block("# P\n", self.BLOCK_A)
+        second = inf.upsert_factory_config_block(first, self.BLOCK_B)
+        self.assertIn("paths: [app/**]", second)
+        self.assertNotIn("paths: [src/api/**]", second)
+        self.assertEqual(second.count("# factory-config"), 1)
+
+    def test_preserves_other_content(self):
+        out = inf.upsert_factory_config_block("# P\n\nintro text\n", self.BLOCK_A)
+        self.assertIn("intro text", out)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -2,6 +2,8 @@
 """把 7-agent 工廠基礎設施接入目標專案。詳見
 docs/superpowers/specs/2026-06-03-factory-installer-design.md"""
 
+import re
+
 LANG_COMMANDS = {
     "dotnet": ("dotnet test", "dotnet build"),
     "go": ("go test ./...", "go build ./..."),
@@ -60,3 +62,15 @@ def merge_settings(existing, factory_hook):
     hooks["PreToolUse"] = pre
     settings["hooks"] = hooks
     return settings
+
+
+_FC_RE = re.compile(r"```yaml\s*\n# factory-config.*?\n```", re.DOTALL)
+
+
+def upsert_factory_config_block(text, block):
+    if _FC_RE.search(text):
+        return _FC_RE.sub(lambda m: block, text)
+    if text == "":
+        return block + "\n"
+    sep = "\n" if text.endswith("\n") else "\n\n"
+    return text + sep + block + "\n"
