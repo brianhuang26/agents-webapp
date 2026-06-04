@@ -83,12 +83,12 @@
 
 ```bash
 # bash
-python scripts/install_factory.py <目標路徑> --yes --verify
+python scripts/install_factory.py <目標路徑> --yes --verify --with-rules
 ```
 
 ```powershell
 # PowerShell
-python scripts\install_factory.py <目標路徑> --yes --verify
+python scripts\install_factory.py <目標路徑> --yes --verify --with-rules
 ```
 
 - `--yes`：互動問答全採預設值（先快速裝起來，之後再手動微調 `factory-config`）。
@@ -98,12 +98,12 @@ python scripts\install_factory.py <目標路徑> --yes --verify
 
 ```bash
 # bash — 只印 [plan]，不會複製檔案
-python scripts/install_factory.py <目標路徑> --dry-run --yes
+python scripts/install_factory.py <目標路徑> --dry-run --yes --with-rules
 ```
 
 ```powershell
 # PowerShell — 只印 [plan]，不會複製檔案
-python scripts\install_factory.py <目標路徑> --dry-run --yes
+python scripts\install_factory.py <目標路徑> --dry-run --yes --with-rules
 ```
 
 > 判斷口訣：輸出是 `[plan]` → 預覽、沒寫檔（有 `--dry-run`）；是 `[done]` → 已實際寫入。
