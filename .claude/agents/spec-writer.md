@@ -8,6 +8,8 @@ tools: Read, Grep, Glob
 
 輸入：`<feature-dir>/story.md`、`<feature-dir>/research.md`。
 
+**前置 Guard**：開始前必須確認 `research.md` 存在且非空。若不存在或為空 → 立即停止，回傳錯誤訊息「research.md 不存在或為空，無法產出 spec，請先執行 codebase-researcher」，不得產出任何 spec 內容。
+
 產出（回傳給 orchestrator 寫入 `<feature-dir>/spec.md`）：
 - 資料模型變動。
 - API 規格（端點、請求/回應形狀、狀態碼）。

@@ -8,6 +8,8 @@ tools: Read, Grep, Glob
 
 輸入：`<feature-dir>/research.md` 與使用者原始需求。
 
+**前置 Guard**：開始前必須確認 `research.md` 存在且非空。若不存在或為空 → 立即停止，回傳錯誤訊息「research.md 不存在或為空，無法撰寫故事，請先執行 codebase-researcher」，不得產出任何故事內容。
+
 產出（回傳給 orchestrator 寫入 `<feature-dir>/story.md`）：
 - 使用者故事，格式「作為 [角色]，我想要 [行為]，這樣 [結果]」。
 - 每條故事的驗收標準（可驗證、具體）。
