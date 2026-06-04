@@ -26,6 +26,7 @@ description: 一次啟動後自動編排 7-agent 軟體工廠（研究→故事�
 
 ## 流程
 1. 寫 active-agent=open → 派 **codebase-researcher** → 將回傳寫 `<feature-dir>/research.md`。
+   - **Guard**：派工後必須確認 `research.md` 已存在且非空。若不存在或為空 → **fail loud**：停止，明列原因，不得繼續 step 2。
 2. 派 **story-writer** → 寫 `story.md`。（自動，不暫停。）
 3. 派 **spec-writer** → 寫 `spec.md`。
 4. **⏸ GATE 1：規格核准** — 用 AskUserQuestion 呈現 spec.md 摘要，請使用者核准/要求修改。未核准不得繼續。
@@ -35,6 +36,10 @@ description: 一次啟動後自動編排 7-agent 軟體工廠（研究→故事�
    - 失敗：依報告的「後端/前端」歸屬，重寫對應 active-agent 並召回該 builder 修復，再重派 test-verifier。
    - **retries 計數，上限 3**。達上限仍失敗 → **fail loud**：停止，明列仍失敗的驗收標準，交還人類。
 8. 寫 active-agent=open → 派 **implementation-validator** → 寫 `validation-report.md`。
+8.5. **產生 README.md**（若根目錄尚未存在或內容為空）：
+   - 依 `factory-config` 的 `lang`/`framework`、`build`/`test` 指令，以及 `spec.md` 的功能描述，自行撰寫根目錄 `README.md`。
+   - 必含章節：**專案簡介、系統需求、安裝與建置、啟動方式、API/功能說明、測試、部署**。
+   - 根目錄已有非空 README.md 時，改以 patch 方式補上缺失章節，不覆蓋現有內容。
 9. **⏸ GATE 2：PR 審查** — 呈現 validation-report 摘要（Critical/Important/Minor），請使用者審查。
 10. 刪除 `.factory/active-agent.json`。
 
