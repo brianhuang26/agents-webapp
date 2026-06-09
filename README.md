@@ -79,6 +79,38 @@
 
 ## 快速開始：把工廠接入你的專案
 
+### 一次性安裝（建議）
+
+在本 repo 根目錄執行一次，讓 `install-factory` 指令在任何目錄都可用：
+
+```bash
+pip install -e .
+```
+
+安裝後，切換到目標專案目錄直接執行（不需指定路徑）：
+
+```bash
+# bash
+cd <目標路徑>
+install-factory --yes --verify --with-rules
+```
+
+```powershell
+# PowerShell
+cd <目標路徑>
+install-factory --yes --verify --with-rules
+```
+
+或明確指定路徑（不切換目錄）：
+
+```bash
+install-factory <目標路徑> --yes --verify --with-rules
+```
+
+換新環境時重跑 `pip install -e .` 即可，無需其他設定。
+
+### 不安裝、直接執行（舊方式）
+
 在本 repo 根目錄執行，`<目標路徑>` 為你要接入工廠的另一個專案：
 
 ```bash
@@ -185,12 +217,12 @@ orchestrator 每次派「會寫檔的 agent」前，先寫 `.factory/active-agen
 ### CLI
 
 ```
-python scripts/install_factory.py <target-project-path> [--dry-run] [--verify] [--yes]
+install-factory [target-project-path] [--dry-run] [--verify] [--yes]
 ```
 
 | 旗標 | 說明 |
 |---|---|
-| `<target-project-path>` | 目標專案根（必填，需已存在） |
+| `[target-project-path]` | 目標專案根（選填，預設為當前目錄） |
 | `--dry-run` | 只印動作計畫，不寫任何檔 |
 | `--verify` | 安裝後跑 `node --test` 工廠單元測試 + 絕對路徑邊界煙霧 |
 | `--yes` | 互動問答全採預設 |

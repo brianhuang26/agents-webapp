@@ -268,7 +268,7 @@ def _run_hook(hook, cwd, file_path):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description="接入 7-agent 工廠到目標專案")
-    parser.add_argument("target", help="目標專案根路徑")
+    parser.add_argument("target", nargs="?", default=".", help="目標專案根路徑（預設：當前目錄）")
     parser.add_argument("--dry-run", action="store_true", help="只印計畫不寫檔")
     parser.add_argument("--verify", action="store_true", help="安裝後跑驗證")
     parser.add_argument("--yes", action="store_true", help="互動問答全採預設")
