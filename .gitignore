@@ -4,3 +4,6 @@
 node_modules/
 # Python
 __pycache__/
+*.egg-info/
+# Claude Code 本機設定
+.claude/settings.local.json
